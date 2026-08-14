@@ -2,7 +2,13 @@ import type { Slot, Booking } from "./types";
 
 export async function fetchSlots(): Promise<Slot[]> {
   const r = await fetch("/api/slots");
-  const data = await r.json();
+  if (!r.ok) {
+    throw new Error(`Failed to load slots (${r.status}). Is the API server running on port 3000?`);
+  }
+  const data = (await r.json()) as { slots?: Slot[] };
+  if (!Array.isArray(data.slots)) {
+    throw new Error("Unexpected API response — missing slots list");
+  }
   return data.slots;
 }
 
@@ -25,7 +31,5 @@ export async function createBooking(input: {
 }
 
 export function formatSlot(startsAtIso: string): string {
-  // Display in the user's local time
-  const d = new Date(startsAtIso.slice(0, 19));
-  return d.toLocaleString();
+  return new Date(startsAtIso).toLocaleString();
 }

@@ -10,9 +10,21 @@ function App() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetchSlots().then(setSlots);
+    fetchSlots()
+      .then((data) => {
+        setSlots(data);
+        setLoadError(null);
+      })
+      .catch((err) => {
+        setLoadError((err as Error).message);
+      })
+      .finally(() => {
+        setLoading(false);
+      });
   }, []);
 
   async function refresh() {
@@ -23,13 +35,11 @@ function App() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selected) return;
+    const slotId = selected.id;
+    setSlots((prev) => prev.map((s) => (s.id === slotId ? { ...s, taken: true } : s)));
     try {
-      // Optimistically mark the slot as taken so the UI updates instantly
-      selected.taken = true;
-      setSlots(slots);
-
       const b = await createBooking({
-        slotId: selected.id,
+        slotId,
         customerName: name,
         customerEmail: email,
         customerPhone: phone,
@@ -38,6 +48,7 @@ function App() {
       setSelected(null);
       setName(""); setEmail(""); setPhone("");
     } catch (err) {
+      setSlots((prev) => prev.map((s) => (s.id === slotId ? { ...s, taken: false } : s)));
       setMessage({ kind: "err", text: (err as Error).message });
     }
   }
@@ -45,7 +56,9 @@ function App() {
   return (
     <div>
       <h1>Book a session</h1>
-      <p>{slots.length} slots loaded</p>
+      {loading && <p>Loading slots…</p>}
+      {loadError && <p className="err">{loadError}</p>}
+      {!loading && !loadError && <p>{slots.length} slots loaded</p>}
 
       <div>
         {slots.map((s) => (
